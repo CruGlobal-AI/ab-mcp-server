@@ -1,0 +1,15 @@
+name: Docker Build
+# Publish ghcr.io/cruglobal-ai/ab-mcp-server on every push to master.
+on:
+  push:
+    branches: [master]
+jobs:
+  call-docker-build:
+    uses: CruGlobal-AI/ab-workflows/.github/workflows/docker-build.yml@main
+    permissions:
+      contents: read
+      packages: write
+    with:
+      # Repo name has a dash, so the default name rule would give "ab-ab-mcp-server".
+      image: ab-mcp-server
+      tags: master,develop
