@@ -68,5 +68,7 @@ describe("AppBuilderService", () => {
          assert.equal(isSystemObject({ id: "x", isSystemObject: v as boolean }), false);
       }
       assert.equal(isSystemObject({ id: "08826ac7-4b33-4745-a3d7-f7831ca4ff59" }), true);
+      assert.equal(isSystemObject({ id: "x", tableName: "SITE_ROWLOG" }), true);
+      assert.equal(isSystemObject({ id: "x", tableName: "AB_Contacts" }), false);
    });
 });
