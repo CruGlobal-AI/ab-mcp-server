@@ -1,9 +1,11 @@
+import { createRequire } from "node:module";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { AppBuilderService } from "./services/appBuilderService.js";
 import { registerReadTools } from "./tools/read.js";
 
 export const SERVER_NAME = "ab-mcp-server";
-export const SERVER_VERSION = "0.1.0";
+// Bumped by the release workflow, so read it instead of hardcoding it.
+export const SERVER_VERSION: string = createRequire(import.meta.url)("../package.json").version;
 
 export function buildMcpServer(ab: AppBuilderService): McpServer {
    const server = new McpServer(
