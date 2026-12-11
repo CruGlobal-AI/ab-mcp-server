@@ -60,13 +60,21 @@ export const SENSITIVE_OBJECT_IDS = new Set([
    "d734fe8c-b615-446c-8a5f-793ddece19f9", // SITE_KEY
    "af10e37c-9b3a-4dc6-a52a-85d52320b659", // SITE_SCOPE
    "c33692f3-26b7-4af3-a02e-139fb519296d", // SITE_ROLE
+   "db5b3b26-5300-4c92-bc73-8ce4f4696992", // SITE_SECRET
 ]);
 
-/** isSystemObject arrives as true, "true", 1 or "1" depending on where the definition came from. */
-export function isSystemObject(o: Pick<ABObject, "id" | "isSystemObject">): boolean {
+/**
+ * System objects: flagged ones (isSystemObject arrives as true, "true", 1 or "1"), the secret
+ * tables above, and any SITE_* table. Some SITE_* tables are not flagged (SITE_ROWLOG keeps
+ * copies of changed rows from every table, SITE_FILE, SITE_PROCESS_INSTANCE).
+ */
+export function isSystemObject(
+   o: Pick<ABObject, "id" | "isSystemObject"> & { tableName?: string },
+): boolean {
    const v = o.isSystemObject as unknown;
    const flagged = v === true || v === 1 || v === "1" || v === "true";
-   return flagged || SENSITIVE_OBJECT_IDS.has(o.id);
+   const siteTable = /^site_/i.test(o.tableName ?? "");
+   return flagged || siteTable || SENSITIVE_OBJECT_IDS.has(o.id);
 }
 
 export class ForbiddenError extends Error {}

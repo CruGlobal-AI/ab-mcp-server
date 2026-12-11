@@ -25,6 +25,29 @@ async function run(fn: () => Promise<unknown>): Promise<CallToolResult> {
 
 const id = (what: string) => z.string().min(1).describe(`${what} id (uuid)`);
 
+// AppBuilder filter conditions (see AppBuilder/types/filterConditions.d.ts). One level of
+// nested groups keeps the JSON Schema flat, which more MCP clients handle.
+const filterValue = z.union([
+   z.string(),
+   z.number(),
+   z.boolean(),
+   z.null(),
+   z.array(z.union([z.string(), z.number()])),
+]);
+const filterRule = z.object({
+   key: z.string().describe("Field id, or a column name"),
+   rule: z.string().describe('Operator, eg "equals", "contains", "less", "is_empty"'),
+   value: filterValue.optional(),
+});
+const filterGroup = z.object({
+   glue: z.enum(["and", "or"]),
+   rules: z.array(filterRule),
+});
+const where = z.object({
+   glue: z.enum(["and", "or"]),
+   rules: z.array(z.union([filterRule, filterGroup])),
+});
+
 export function registerReadTools(server: McpServer, ab: AppBuilderService): void {
    server.registerTool(
       "applicationList",
@@ -118,7 +141,7 @@ export function registerReadTools(server: McpServer, ab: AppBuilderService): voi
             "limit defaults to 50 and is capped by the server.",
          inputSchema: {
             objectID: id("Object"),
-            where: z.record(z.string(), z.unknown()).optional(),
+            where: where.optional(),
             limit: z.number().int().positive().optional(),
             offset: z.number().int().nonnegative().optional(),
          },
