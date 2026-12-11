@@ -1,0 +1,55 @@
+name: PR Merged
+# Same flow as the other AB services (ab_service_* pr-merge-release.yml), with two differences:
+# - gated by this repo's own CI (lint, build, unit tests) instead of the shared Cypress E2E,
+#   which does not run mcp_server yet.
+# - passes the image and service names, since this repo is not named ab_service_mcp_server.
+on:
+  pull_request:
+    types: [closed]
+    branches: [master]
+permissions:
+  contents: write
+jobs:
+  call-get-label:
+    name: Label
+    uses: CruGlobal-AI/ab-workflows/.github/workflows/get-pr-release-label.yml@main
+  call-tests:
+    name: Test
+    needs: [call-get-label]
+    # Only run if the PR closed by merging and we have a label
+    if: ${{ github.event.pull_request.merged && needs.call-get-label.outputs.valid == 'true' }}
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+  call-bump-version:
+    name: Version
+    needs: [call-get-label, call-tests]
+    uses: CruGlobal-AI/ab-workflows/.github/workflows/bump-version.yml@main
+    with:
+      ref: ${{ github.ref }}
+      type: ${{ needs.call-get-label.outputs.label }}
+  call-create-release:
+    name: Release
+    uses: CruGlobal-AI/ab-workflows/.github/workflows/create-release.yml@main
+    needs: [call-bump-version]
+    with:
+      tag: v${{ needs.call-bump-version.outputs.new_version }}
+  call-docker-build:
+    uses: CruGlobal-AI/ab-workflows/.github/workflows/docker-build.yml@main
+    permissions:
+      contents: read
+      packages: write
+    needs: [call-bump-version]
+    with:
+      image: ab-mcp-server
+      tags: master,develop,${{ needs.call-bump-version.outputs.new_version }}
+  call-dispatch-runtime-update:
+    uses: CruGlobal-AI/ab-workflows/.github/workflows/dispatch-update.yml@main
+    needs: [call-docker-build, call-bump-version, call-get-label]
+    with:
+      type: ${{ needs.call-get-label.outputs.label }}
+      version: ${{ needs.call-bump-version.outputs.new_version }}
+      app_id: ${{ vars.DS_GH_APP_ID }}
+      service: mcp_server
+    secrets:
+      app_secret: ${{ secrets.DS_GH_APP_PK }}

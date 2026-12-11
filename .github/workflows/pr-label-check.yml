@@ -1,0 +1,9 @@
+name: Check Release Labels
+on:
+  pull_request:
+    types: [opened, labeled, unlabeled, synchronize]
+    branches: [master]
+jobs:
+  call-check-pr:
+    name: Check
+    uses: CruGlobal-AI/ab-workflows/.github/workflows/check-pr-release-label.yml@main
