@@ -36,7 +36,7 @@ export interface ABObject {
    tableName?: string;
    isExternal?: number | boolean;
    isImported?: number | boolean;
-   isSystemObject?: boolean | string;
+   isSystemObject?: boolean | string | number;
    PK(): string;
    fields(filter?: (f: ABField) => boolean): ABField[];
    model(): ABModel;

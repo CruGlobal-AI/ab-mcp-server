@@ -1,5 +1,10 @@
 import assert from "node:assert/strict";
-import { AppBuilderService, NotFoundError } from "../src/services/appBuilderService.js";
+import {
+   AppBuilderService,
+   ForbiddenError,
+   isSystemObject,
+   NotFoundError,
+} from "../src/services/appBuilderService.js";
 import { calls, fakeContext } from "./fakeAB.js";
 
 describe("AppBuilderService", () => {
@@ -49,5 +54,19 @@ describe("AppBuilderService", () => {
       const [cond, defaults] = calls.findAll[0] as [Record<string, unknown>, Record<string, unknown>];
       assert.equal(cond.limit, 100);
       assert.equal(defaults.username, "mcp_server");
+   });
+
+   it("refuses row reads on system objects", async () => {
+      await assert.rejects(ab.objectRowsFind("obj-user"), ForbiddenError);
+   });
+
+   it("treats every isSystemObject spelling and known secret tables as system", () => {
+      for (const v of [true, 1, "1", "true"]) {
+         assert.equal(isSystemObject({ id: "x", isSystemObject: v as boolean }), true);
+      }
+      for (const v of [false, 0, "0", "false", undefined]) {
+         assert.equal(isSystemObject({ id: "x", isSystemObject: v as boolean }), false);
+      }
+      assert.equal(isSystemObject({ id: "08826ac7-4b33-4745-a3d7-f7831ca4ff59" }), true);
    });
 });

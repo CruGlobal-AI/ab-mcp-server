@@ -49,6 +49,28 @@ export interface DatacollectionSummary {
 
 const all = () => true;
 
+/**
+ * Tables that hold secrets (password hashes, API tokens, keys) or access rules. Row reads are
+ * always refused for these, even if the object is not flagged as a system object.
+ * IDs from appbuilder_class_core ABFactoryCore (objectUser, objectToken, objectKey, ...).
+ */
+export const SENSITIVE_OBJECT_IDS = new Set([
+   "228e3d91-5e42-49ec-b37c-59323ae433a1", // SITE_USER
+   "08826ac7-4b33-4745-a3d7-f7831ca4ff59", // SITE_TOKEN
+   "d734fe8c-b615-446c-8a5f-793ddece19f9", // SITE_KEY
+   "af10e37c-9b3a-4dc6-a52a-85d52320b659", // SITE_SCOPE
+   "c33692f3-26b7-4af3-a02e-139fb519296d", // SITE_ROLE
+]);
+
+/** isSystemObject arrives as true, "true", 1 or "1" depending on where the definition came from. */
+export function isSystemObject(o: Pick<ABObject, "id" | "isSystemObject">): boolean {
+   const v = o.isSystemObject as unknown;
+   const flagged = v === true || v === 1 || v === "1" || v === "true";
+   return flagged || SENSITIVE_OBJECT_IDS.has(o.id);
+}
+
+export class ForbiddenError extends Error {}
+
 function appSummary(a: ABApplication): ApplicationSummary {
    return { id: a.id, name: a.name, label: a.label, appType: a.appType };
 }
@@ -60,7 +82,7 @@ function objSummary(o: ABObject): ObjectSummary {
       label: o.label,
       tableName: o.tableName,
       isExternal: Boolean(Number(o.isExternal ?? 0)),
-      isSystemObject: o.isSystemObject === true || o.isSystemObject === "true",
+      isSystemObject: isSystemObject(o),
    };
 }
 
@@ -165,6 +187,9 @@ export class AppBuilderService {
       opts: { where?: Record<string, unknown>; limit?: number; offset?: number } = {},
    ) {
       const obj = await this.object(objectID);
+      if (isSystemObject(obj)) {
+         throw new ForbiddenError(`Rows of system object ${obj.label ?? obj.id} can not be read`);
+      }
       const req = this.ctx.request();
       const limit = Math.min(Math.max(opts.limit ?? 50, 1), this.maxRows);
       const cond: Record<string, unknown> = {

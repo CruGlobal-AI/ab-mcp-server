@@ -1,7 +1,11 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import { type AppBuilderService, NotFoundError } from "../services/appBuilderService.js";
+import {
+   type AppBuilderService,
+   ForbiddenError,
+   NotFoundError,
+} from "../services/appBuilderService.js";
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
 
@@ -10,10 +14,11 @@ async function run(fn: () => Promise<unknown>): Promise<CallToolResult> {
       const data = await fn();
       return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
    } catch (err) {
-      // Not-found is a normal answer for the model. Anything else is logged, and the
-      // client gets a short message without internals.
-      if (!(err instanceof NotFoundError)) console.error("[mcp_server] tool error:", err);
-      const message = err instanceof NotFoundError ? err.message : "Internal error running tool";
+      // Not-found and forbidden are normal answers for the model. Anything else is logged,
+      // and the client gets a short message without internals.
+      const expected = err instanceof NotFoundError || err instanceof ForbiddenError;
+      if (!expected) console.error("[mcp_server] tool error:", err);
+      const message = expected ? (err as Error).message : "Internal error running tool";
       return { isError: true, content: [{ type: "text", text: message }] };
    }
 }
@@ -108,7 +113,7 @@ export function registerReadTools(server: McpServer, ab: AppBuilderService): voi
       {
          title: "Find object rows",
          description:
-            "Read rows from an object's table. where uses the AppBuilder filter format: " +
+            "Read rows from an object's table (not system objects). where uses the AppBuilder filter format: " +
             '{"glue":"and","rules":[{"key":"<field id>","rule":"equals","value":"x"}]}. ' +
             "limit defaults to 50 and is capped by the server.",
          inputSchema: {
