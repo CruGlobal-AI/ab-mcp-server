@@ -32,7 +32,7 @@ const filterValue = z.union([
    z.number(),
    z.boolean(),
    z.null(),
-   z.array(z.union([z.string(), z.number()])),
+   z.array(z.string()),
 ]);
 const filterRule = z.object({
    key: z.string().describe("Field id, or a column name"),
